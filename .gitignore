@@ -1,0 +1,6 @@
+# Local-only artifacts (analysis frames, reference video, OS junk)
+frames/
+*.mp4
+.DS_Store
+Thumbs.db
+*.log

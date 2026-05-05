@@ -1,0 +1,1266 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Cây Kí Ức</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Dancing+Script:wght@600&family=Quicksand:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; font-family: 'Quicksand', sans-serif; }
+
+  body {
+    background:
+      radial-gradient(ellipse at 50% 110%, #e6dcb8 0%, transparent 60%),
+      linear-gradient(to bottom, #a4d4ec 0%, #c5e2f0 35%, #e8f0d8 70%, #d4c799 100%);
+    position: relative;
+  }
+  /* Sun glow */
+  body::before {
+    content: '';
+    position: absolute;
+    top: -100px;
+    right: -80px;
+    width: 350px;
+    height: 350px;
+    background: radial-gradient(circle, rgba(255,245,200,0.5), transparent 65%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Clouds */
+  .cloud {
+    position: absolute;
+    background: rgba(255,255,255,0.85);
+    border-radius: 50%;
+    filter: blur(2px);
+    pointer-events: none;
+  }
+  .cloud::before, .cloud::after {
+    content: ''; position: absolute; background: inherit; border-radius: 50%;
+  }
+  .cloud-1 { width: 120px; height: 35px; top: 8%; left: 8%; }
+  .cloud-1::before { width: 60px; height: 60px; top: -25px; left: 15px; }
+  .cloud-1::after { width: 45px; height: 45px; top: -20px; right: 20px; }
+  .cloud-2 { width: 90px; height: 28px; top: 15%; right: 12%; }
+  .cloud-2::before { width: 50px; height: 50px; top: -20px; left: 10px; }
+  .cloud-2::after { width: 40px; height: 40px; top: -15px; right: 15px; }
+  .cloud-3 { width: 100px; height: 30px; top: 5%; left: 55%; }
+  .cloud-3::before { width: 55px; height: 55px; top: -22px; left: 12px; }
+  .cloud-3::after { width: 42px; height: 42px; top: -18px; right: 18px; }
+
+  /* Title */
+  .title {
+    position: absolute;
+    top: 4%;
+    left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
+    z-index: 10;
+    pointer-events: none;
+  }
+  .title h1 {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: clamp(46px, 6.5vw, 84px);
+    color: #3d2818;
+    text-shadow: 1px 2px 4px rgba(255,255,255,0.7);
+    font-weight: 600;
+    font-style: italic;
+    letter-spacing: 4px;
+  }
+  .title p {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: clamp(15px, 1.6vw, 20px);
+    color: #6b5a3f;
+    font-style: italic;
+    margin-top: -4px;
+    opacity: 0.85;
+    letter-spacing: 1px;
+  }
+
+  /* Top bar */
+  .topbar {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    display: flex;
+    gap: 8px;
+    z-index: 100;
+  }
+  .btn {
+    padding: 10px 16px;
+    border: none;
+    border-radius: 24px;
+    background: rgba(255,255,255,0.85);
+    color: #4a3520;
+    font-family: 'Quicksand', sans-serif;
+    font-weight: 600;
+    font-size: 14px;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    transition: all 0.2s;
+    backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+  .btn-primary {
+    background: linear-gradient(135deg, #7cb342, #558b2f);
+    color: white;
+  }
+  .btn-icon { font-size: 16px; }
+
+  /* Tree scene */
+  .scene {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+
+  .tree {
+    position: absolute;
+    bottom: -2%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(780px, 96vw);
+    height: min(820px, 98vh);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+
+  .tree-svg {
+    position: absolute;
+    bottom: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 2;
+    filter: drop-shadow(3px 6px 10px rgba(0,0,0,0.18));
+  }
+
+  /* Canopy area: where leaves originate from
+     Aligned with the SVG branch coverage zone (viewBox 800x900):
+     branches span roughly x:90→710 and y:60→420
+     so canopy = (90/800=11%) → (710/800=89%) horizontally
+                 (60/900=6.7%) → (420/900=46.7%) vertically */
+  .canopy {
+    position: absolute;
+    top: 5%;
+    left: 10%;
+    width: 80%;
+    height: 44%;
+    z-index: 3;
+    pointer-events: none;
+  }
+
+  .leaf {
+    position: absolute;
+    left: var(--leaf-x, 50%);
+    top: var(--leaf-y, 50%);
+    width: var(--leaf-size, 24px);
+    height: var(--leaf-size, 24px);
+    background:
+      radial-gradient(ellipse at 30% 30%, hsl(var(--hue, 90), 60%, calc(var(--light, 48%) + 12%)), hsl(var(--hue, 90), 55%, var(--light, 48%)) 60%, hsl(var(--hue, 90), 50%, calc(var(--light, 48%) - 8%)));
+    border-radius: 0 100% 0 100%;
+    transform:
+      translate(-50%, -50%)
+      rotate(var(--rot))
+      scale(var(--scale));
+    transform-origin: center center;
+    box-shadow: inset -1px -1px 2px rgba(0,0,0,0.2);
+  }
+  /* Leaf vein */
+  .leaf::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, transparent 47%, rgba(0,0,0,0.18) 50%, transparent 53%);
+    border-radius: inherit;
+  }
+
+  .leaf.falling {
+    animation: fall var(--duration) cubic-bezier(.4,.1,.6,.9) var(--delay) forwards;
+  }
+
+  @keyframes fall {
+    0% {
+      transform:
+        translate(-50%, -50%)
+        rotate(var(--rot))
+        scale(var(--scale));
+      opacity: 1;
+    }
+    100% {
+      transform:
+        translate(calc(-50% + var(--drift)), calc(-50% + 110vh))
+        rotate(calc(var(--rot) + var(--spin)))
+        scale(var(--scale));
+      opacity: 0;
+    }
+  }
+
+  /* Photos scattered around */
+  .photos {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  .photo {
+    position: absolute;
+    width: clamp(58px, 6.5vw, 86px);
+    background: white;
+    padding: 4px 4px 14px 4px;
+    border-radius: 3px;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.25), 0 1px 3px rgba(0,0,0,0.15);
+    transform-origin: 50% -20px;  /* Pivot at the "string anchor" point above — so it swings naturally */
+    transform: translate(-50%, -50%) rotate(var(--rot, 0deg)) scale(0);
+    opacity: 0;
+    cursor: pointer;
+    pointer-events: auto;
+    transition: transform 0.3s ease, opacity 0.3s ease, z-index 0s 0s;
+  }
+  /* Hanging string above the photo */
+  .photo::before {
+    content: '';
+    position: absolute;
+    top: -22px;
+    left: 50%;
+    width: 1.5px;
+    height: 22px;
+    background: linear-gradient(to bottom, rgba(74, 53, 32, 0) 0%, rgba(74, 53, 32, 0.55) 30%, rgba(74, 53, 32, 0.7) 100%);
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+  @keyframes dangle {
+    0%, 100% { transform: translate(-50%, -50%) rotate(calc(var(--rot, 0deg) - 2deg)) scale(1); }
+    50%      { transform: translate(-50%, -50%) rotate(calc(var(--rot, 0deg) + 2deg)) scale(1); }
+  }
+  .photo.shown {
+    animation:
+      photoIn 0.7s var(--photo-delay, 0s) cubic-bezier(.34,1.56,.64,1) forwards,
+      dangle 4s ease-in-out calc(var(--photo-delay, 0s) + 0.7s) infinite;
+  }
+  @keyframes photoIn {
+    to {
+      transform: translate(-50%, -50%) rotate(var(--rot, 0deg)) scale(1);
+      opacity: 1;
+    }
+  }
+  .photo:hover {
+    transform: translate(-50%, -50%) rotate(0deg) scale(1.15) !important;
+    z-index: 50;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+  }
+  .photo img {
+    display: block;
+    width: 100%;
+    height: clamp(62px, 7.2vw, 92px);
+    object-fit: cover;
+    border-radius: 2px;
+  }
+  .photo .caption-preview {
+    position: absolute;
+    bottom: 4px;
+    left: 6px;
+    right: 6px;
+    text-align: center;
+    font-family: 'Dancing Script', cursive;
+    font-size: 12px;
+    color: #5a4a35;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .photo.has-caption .badge {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    width: 18px;
+    height: 18px;
+    background: #ff7043;
+    border-radius: 50%;
+    border: 2px solid white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-size: 10px;
+  }
+
+  /* Empty state hint */
+  .empty-hint {
+    position: absolute;
+    bottom: 20%;
+    left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
+    z-index: 5;
+    background: rgba(255,255,255,0.85);
+    padding: 14px 22px;
+    border-radius: 14px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+    pointer-events: none;
+    animation: bobUp 2s ease-in-out infinite;
+  }
+  @keyframes bobUp {
+    0%, 100% { transform: translateX(-50%) translateY(0); }
+    50% { transform: translateX(-50%) translateY(-6px); }
+  }
+  .empty-hint p {
+    color: #5a4a35;
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .empty-hint .arrow {
+    font-size: 24px;
+    margin-top: 4px;
+  }
+
+  /* Modals */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    z-index: 1000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    backdrop-filter: blur(4px);
+  }
+  .modal-overlay.show { display: flex; }
+  .modal {
+    background: white;
+    border-radius: 16px;
+    max-width: 600px;
+    width: 100%;
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 24px;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.3);
+  }
+  .modal h2 {
+    font-family: 'Dancing Script', cursive;
+    font-size: 32px;
+    color: #4a3520;
+    margin-bottom: 16px;
+  }
+
+  /* Upload area */
+  .drop-zone {
+    border: 2px dashed #aed581;
+    border-radius: 12px;
+    padding: 32px 16px;
+    text-align: center;
+    background: #f9fbf3;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-bottom: 16px;
+  }
+  .drop-zone:hover, .drop-zone.dragover {
+    background: #f1f8e2;
+    border-color: #7cb342;
+  }
+  .drop-zone .icon { font-size: 40px; margin-bottom: 8px; }
+  .drop-zone p { color: #5a4a35; font-size: 14px; }
+  .drop-zone small { color: #888; font-size: 12px; }
+
+  .preview-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-height: 300px;
+    overflow-y: auto;
+    margin-bottom: 16px;
+    padding: 4px;
+  }
+  .preview-item {
+    display: flex;
+    gap: 12px;
+    padding: 8px;
+    background: #f9fbf3;
+    border-radius: 8px;
+    align-items: center;
+  }
+  .preview-item img {
+    width: 64px;
+    height: 64px;
+    object-fit: cover;
+    border-radius: 6px;
+    flex-shrink: 0;
+  }
+  .preview-item input {
+    flex: 1;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    padding: 8px;
+    font-family: inherit;
+    font-size: 14px;
+  }
+  .preview-item .remove {
+    background: #ffe0e0;
+    border: none;
+    border-radius: 50%;
+    width: 28px;
+    height: 28px;
+    cursor: pointer;
+    color: #c62828;
+    font-size: 16px;
+  }
+
+  .modal-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+  }
+  .btn-cancel { background: #eee; color: #555; }
+
+  /* Lightbox */
+  .lightbox {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.92);
+    z-index: 2000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    padding: 20px;
+  }
+  .lightbox.show { display: flex; }
+  .lightbox-img {
+    max-width: 90vw;
+    max-height: 75vh;
+    object-fit: contain;
+    border-radius: 8px;
+    box-shadow: 0 8px 40px rgba(0,0,0,0.5);
+  }
+  .lightbox-caption {
+    margin-top: 20px;
+    color: white;
+    font-family: 'Dancing Script', cursive;
+    font-size: 28px;
+    text-align: center;
+    max-width: 80vw;
+  }
+  .lightbox-close {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    background: rgba(255,255,255,0.2);
+    border: none;
+    color: white;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 20px;
+  }
+  .lightbox-nav {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    background: rgba(255,255,255,0.2);
+    border: none;
+    color: white;
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 24px;
+  }
+  .lightbox-prev { left: 20px; }
+  .lightbox-next { right: 20px; }
+
+  /* Music indicator */
+  .music-status {
+    position: fixed;
+    bottom: 16px;
+    left: 16px;
+    background: rgba(255,255,255,0.85);
+    padding: 8px 14px;
+    border-radius: 20px;
+    font-size: 12px;
+    color: #5a4a35;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    display: none;
+    align-items: center;
+    gap: 6px;
+    z-index: 50;
+  }
+  .music-status.show { display: flex; }
+  .music-status .dot {
+    width: 8px;
+    height: 8px;
+    background: #7cb342;
+    border-radius: 50%;
+    animation: pulse 1.5s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  /* Responsive */
+  @media (max-width: 600px) {
+    .topbar { top: 8px; right: 8px; flex-wrap: wrap; justify-content: flex-end; }
+    .btn { padding: 8px 12px; font-size: 12px; }
+    .title { top: 2%; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Clouds decoration -->
+<div class="cloud cloud-1"></div>
+<div class="cloud cloud-2"></div>
+<div class="cloud cloud-3"></div>
+
+<!-- Title -->
+<div class="title">
+  <h1>Cây Kí Ức</h1>
+  <p>"Lưu giữ những khoảnh khắc đã qua"</p>
+</div>
+
+<!-- Top action bar -->
+<div class="topbar">
+  <button class="btn btn-primary" id="btn-add">
+    <span class="btn-icon">+</span> Thêm kỉ niệm
+  </button>
+  <button class="btn" id="btn-music">
+    <span class="btn-icon">🎵</span> <span id="music-label">Nhạc nền</span>
+  </button>
+  <button class="btn" id="btn-fullscreen">
+    <span class="btn-icon">⛶</span>
+  </button>
+  <button class="btn" id="btn-reset" title="Xóa toàn bộ kỉ niệm">
+    <span class="btn-icon">🔄</span>
+  </button>
+</div>
+
+<!-- Main scene -->
+<div class="scene">
+  <!-- The tree (SVG) -->
+  <div class="tree">
+    <svg class="tree-svg" viewBox="0 0 800 900" preserveAspectRatio="xMidYMax meet">
+      <defs>
+        <linearGradient id="trunk-grad" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#2a1808"/>
+          <stop offset="35%" stop-color="#5d3a1a"/>
+          <stop offset="55%" stop-color="#6b4220"/>
+          <stop offset="80%" stop-color="#3d2410"/>
+          <stop offset="100%" stop-color="#1f1006"/>
+        </linearGradient>
+        <linearGradient id="branch-grad" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#5d3a1a"/>
+          <stop offset="50%" stop-color="#6b4220"/>
+          <stop offset="100%" stop-color="#3d2410"/>
+        </linearGradient>
+        <linearGradient id="root-grad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#5d3a1a"/>
+          <stop offset="100%" stop-color="#2a1808"/>
+        </linearGradient>
+      </defs>
+
+      <!-- ============ GROUND SHADOW ============ -->
+      <ellipse cx="400" cy="888" rx="380" ry="14" fill="#8a7a4a" opacity="0.35"/>
+      <ellipse cx="400" cy="892" rx="320" ry="8" fill="#5a4a25" opacity="0.25"/>
+
+      <!-- ============ ROOTS (splaying like fingers) ============ -->
+      <g fill="url(#root-grad)">
+        <!-- Far left root -->
+        <path d="M 360 855
+                 C 310 855, 240 858, 170 868
+                 C 110 875, 70 885, 50 900
+                 L 80 905
+                 C 130 895, 220 888, 300 882
+                 C 340 880, 370 878, 380 875 Z"/>
+        <!-- Mid left root -->
+        <path d="M 365 865
+                 C 320 870, 260 880, 200 892
+                 L 230 905
+                 C 290 898, 340 890, 380 885 Z"/>
+        <!-- Front left root -->
+        <path d="M 378 880
+                 C 360 895, 340 905, 320 910
+                 L 380 910
+                 C 390 902, 392 895, 392 888 Z"/>
+        <!-- Front right root -->
+        <path d="M 422 880
+                 C 440 895, 460 905, 480 910
+                 L 420 910
+                 C 410 902, 408 895, 408 888 Z"/>
+        <!-- Mid right root -->
+        <path d="M 435 865
+                 C 480 870, 540 880, 600 892
+                 L 570 905
+                 C 510 898, 460 890, 420 885 Z"/>
+        <!-- Far right root -->
+        <path d="M 440 855
+                 C 490 855, 560 858, 630 868
+                 C 690 875, 730 885, 750 900
+                 L 720 905
+                 C 670 895, 580 888, 500 882
+                 C 460 880, 430 878, 420 875 Z"/>
+      </g>
+
+      <!-- Root highlights -->
+      <g fill="#7a5230" opacity="0.4">
+        <path d="M 360 858 C 290 862, 200 870, 120 885 L 130 888 C 210 875, 290 868, 360 865 Z"/>
+        <path d="M 440 858 C 510 862, 600 870, 680 885 L 670 888 C 590 875, 510 868, 440 865 Z"/>
+      </g>
+
+      <!-- ============ MAIN TRUNK (curvy, organic) ============ -->
+      <path d="
+        M 355 880
+        C 348 800, 360 700, 365 600
+        C 368 530, 372 450, 378 380
+        C 380 350, 385 320, 392 300
+        L 408 300
+        C 415 320, 420 350, 422 380
+        C 428 450, 432 530, 435 600
+        C 440 700, 452 800, 445 880
+        Z
+      " fill="url(#trunk-grad)"/>
+
+      <!-- Trunk bark texture -->
+      <g stroke="#1f1006" fill="none" opacity="0.55">
+        <path d="M 368 850 Q 372 700, 378 500 Q 380 400, 385 320" stroke-width="2"/>
+        <path d="M 392 870 Q 393 700, 391 500 Q 389 400, 393 320" stroke-width="1.4"/>
+        <path d="M 410 870 Q 411 700, 412 500 Q 414 400, 410 320" stroke-width="1.4"/>
+        <path d="M 428 850 Q 425 700, 420 500 Q 418 400, 415 320" stroke-width="2"/>
+      </g>
+      <!-- Trunk knot -->
+      <ellipse cx="395" cy="640" rx="7" ry="11" fill="#1f1006" opacity="0.7"/>
+      <ellipse cx="395" cy="640" rx="3" ry="6" fill="#000" opacity="0.4"/>
+      <!-- Bark scratches -->
+      <g stroke="#3d2410" stroke-width="1" fill="none" opacity="0.6">
+        <path d="M 380 750 Q 390 745, 400 750"/>
+        <path d="M 385 720 Q 400 715, 415 720"/>
+        <path d="M 378 580 Q 395 575, 412 580"/>
+      </g>
+
+      <!-- ============ MAIN BRANCHES (splaying outward & up) ============ -->
+      <g stroke="url(#branch-grad)" stroke-linecap="round" fill="none">
+        <!-- Lowest left, sweeping out wide -->
+        <path d="M 372 360 Q 320 320, 240 290 Q 170 275, 110 290" stroke-width="20"/>
+        <!-- Lowest right -->
+        <path d="M 428 360 Q 480 320, 560 290 Q 630 275, 690 290" stroke-width="20"/>
+        <!-- Mid left -->
+        <path d="M 380 320 Q 340 270, 270 230 Q 210 205, 160 215" stroke-width="15"/>
+        <!-- Mid right -->
+        <path d="M 420 320 Q 460 270, 530 230 Q 590 205, 640 215" stroke-width="15"/>
+        <!-- Upper left -->
+        <path d="M 388 290 Q 370 230, 350 180 Q 330 140, 300 125" stroke-width="11"/>
+        <!-- Upper right -->
+        <path d="M 412 290 Q 430 230, 450 180 Q 470 140, 500 125" stroke-width="11"/>
+        <!-- Top center -->
+        <path d="M 400 290 Q 398 220, 400 150 Q 402 100, 398 75" stroke-width="9"/>
+      </g>
+
+      <!-- Secondary branches (twigs) -->
+      <g stroke="#5d3a1a" stroke-linecap="round" fill="none">
+        <path d="M 180 290 Q 145 250, 110 240" stroke-width="7"/>
+        <path d="M 620 290 Q 655 250, 690 240" stroke-width="7"/>
+        <path d="M 240 230 Q 210 195, 180 185" stroke-width="6"/>
+        <path d="M 560 230 Q 590 195, 620 185" stroke-width="6"/>
+        <path d="M 340 175 Q 320 145, 295 140" stroke-width="5"/>
+        <path d="M 460 175 Q 480 145, 505 140" stroke-width="5"/>
+        <path d="M 110 240 Q 80 220, 60 215" stroke-width="5"/>
+        <path d="M 690 240 Q 720 220, 740 215" stroke-width="5"/>
+      </g>
+    </svg>
+
+    <!-- Canopy of leaves (generated by JS) -->
+    <div class="canopy" id="canopy"></div>
+  </div>
+
+  <!-- Photos layer -->
+  <div class="photos" id="photos"></div>
+
+  <!-- Empty state -->
+  <div class="empty-hint" id="empty-hint">
+    <p>Cây của bạn còn trống ✨</p>
+    <p class="arrow">↗</p>
+    <p>Bấm "Thêm kỉ niệm" để bắt đầu</p>
+  </div>
+</div>
+
+<!-- Music status indicator -->
+<div class="music-status" id="music-status">
+  <span class="dot"></span>
+  <span>Đang phát nhạc</span>
+</div>
+
+<!-- Add memory modal -->
+<div class="modal-overlay" id="modal-add">
+  <div class="modal">
+    <h2>Thêm kỉ niệm mới</h2>
+    <div class="drop-zone" id="drop-zone">
+      <div class="icon">📷</div>
+      <p><strong>Kéo thả ảnh vào đây</strong> hoặc bấm để chọn</p>
+      <small>Có thể chọn nhiều ảnh cùng lúc</small>
+      <input type="file" id="file-input" accept="image/*" multiple style="display:none">
+    </div>
+    <div class="preview-list" id="preview-list"></div>
+    <div class="modal-actions">
+      <button class="btn btn-cancel" id="btn-add-cancel">Hủy</button>
+      <button class="btn btn-primary" id="btn-add-save">Treo lên cây</button>
+    </div>
+  </div>
+</div>
+
+<!-- Music upload modal -->
+<div class="modal-overlay" id="modal-music">
+  <div class="modal">
+    <h2>Nhạc nền</h2>
+    <p style="color:#666; margin-bottom:16px; font-size:14px;">Tải lên file nhạc (.mp3) để phát khi xem cây kí ức.</p>
+    <div class="drop-zone" id="music-drop">
+      <div class="icon">🎵</div>
+      <p id="music-current"><strong>Bấm để chọn file nhạc</strong></p>
+      <small>Định dạng .mp3, .wav, .ogg</small>
+      <input type="file" id="music-input" accept="audio/*" style="display:none">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-cancel" id="btn-music-remove" style="display:none">Xóa nhạc</button>
+      <button class="btn btn-cancel" id="btn-music-cancel">Đóng</button>
+      <button class="btn btn-primary" id="btn-music-toggle">▶ Phát</button>
+    </div>
+  </div>
+</div>
+
+<!-- Lightbox -->
+<div class="lightbox" id="lightbox">
+  <button class="lightbox-close" id="lightbox-close">✕</button>
+  <button class="lightbox-nav lightbox-prev" id="lightbox-prev">‹</button>
+  <button class="lightbox-nav lightbox-next" id="lightbox-next">›</button>
+  <img class="lightbox-img" id="lightbox-img" alt="">
+  <div class="lightbox-caption" id="lightbox-caption"></div>
+</div>
+
+<audio id="bg-audio" loop></audio>
+
+<script>
+/* ========================================
+   IndexedDB helper
+======================================== */
+const DB_NAME = 'cay-ki-uc';
+const DB_VERSION = 1;
+let dbInstance = null;
+
+function openDB() {
+  return new Promise((resolve, reject) => {
+    if (dbInstance) return resolve(dbInstance);
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = (e) => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains('memories')) {
+        const store = db.createObjectStore('memories', { keyPath: 'id' });
+        store.createIndex('createdAt', 'createdAt');
+      }
+      if (!db.objectStoreNames.contains('settings')) {
+        db.createObjectStore('settings', { keyPath: 'key' });
+      }
+    };
+    req.onsuccess = (e) => { dbInstance = e.target.result; resolve(dbInstance); };
+    req.onerror = (e) => reject(e.target.error);
+  });
+}
+
+async function dbAdd(storeName, value) {
+  const db = await openDB();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    tx.objectStore(storeName).put(value);
+    tx.oncomplete = () => res();
+    tx.onerror = () => rej(tx.error);
+  });
+}
+async function dbGetAll(storeName) {
+  const db = await openDB();
+  return new Promise((res, rej) => {
+    const req = db.transaction(storeName).objectStore(storeName).getAll();
+    req.onsuccess = () => res(req.result);
+    req.onerror = () => rej(req.error);
+  });
+}
+async function dbGet(storeName, key) {
+  const db = await openDB();
+  return new Promise((res, rej) => {
+    const req = db.transaction(storeName).objectStore(storeName).get(key);
+    req.onsuccess = () => res(req.result);
+    req.onerror = () => rej(req.error);
+  });
+}
+async function dbDelete(storeName, key) {
+  const db = await openDB();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    tx.objectStore(storeName).delete(key);
+    tx.oncomplete = () => res();
+    tx.onerror = () => rej(tx.error);
+  });
+}
+async function dbClear(storeName) {
+  const db = await openDB();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    tx.objectStore(storeName).clear();
+    tx.oncomplete = () => res();
+    tx.onerror = () => rej(tx.error);
+  });
+}
+
+/* ========================================
+   Image resize helper
+======================================== */
+async function resizeImage(file, maxSize = 700) {
+  const dataUrl = await new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result);
+    r.onerror = rej;
+    r.readAsDataURL(file);
+  });
+  const img = await new Promise((res, rej) => {
+    const i = new Image();
+    i.onload = () => res(i);
+    i.onerror = rej;
+    i.src = dataUrl;
+  });
+  const ratio = Math.min(maxSize / img.width, maxSize / img.height, 1);
+  const w = Math.round(img.width * ratio);
+  const h = Math.round(img.height * ratio);
+  const canvas = document.createElement('canvas');
+  canvas.width = w; canvas.height = h;
+  canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+  return await new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.85));
+}
+
+/* ========================================
+   Generate leaves on the canopy
+======================================== */
+// Cloud-shaped canopy = multiple overlapping puffs.
+// Coordinates are % within the .canopy container (which is positioned over the branch zone).
+const CANOPY_PUFFS = [
+  // Top crown
+  { cx: 50, cy: 18, r: 16, weight: 1.1 },
+  { cx: 38, cy: 22, r: 14, weight: 1.0 },
+  { cx: 62, cy: 22, r: 14, weight: 1.0 },
+  // Upper sides
+  { cx: 25, cy: 35, r: 17, weight: 1.2 },
+  { cx: 75, cy: 35, r: 17, weight: 1.2 },
+  // Middle row (widest)
+  { cx: 12, cy: 55, r: 18, weight: 1.3 },
+  { cx: 32, cy: 50, r: 18, weight: 1.3 },
+  { cx: 50, cy: 48, r: 19, weight: 1.4 },
+  { cx: 68, cy: 50, r: 18, weight: 1.3 },
+  { cx: 88, cy: 55, r: 18, weight: 1.3 },
+  // Lower belly
+  { cx: 22, cy: 75, r: 16, weight: 1.1 },
+  { cx: 42, cy: 78, r: 16, weight: 1.1 },
+  { cx: 58, cy: 78, r: 16, weight: 1.1 },
+  { cx: 78, cy: 75, r: 16, weight: 1.1 },
+  // Bottom edge dangles
+  { cx: 35, cy: 90, r: 12, weight: 0.9 },
+  { cx: 65, cy: 90, r: 12, weight: 0.9 },
+];
+
+function pickPuff() {
+  const totalWeight = CANOPY_PUFFS.reduce((s, p) => s + p.weight * p.r * p.r, 0);
+  let r = Math.random() * totalWeight;
+  for (const p of CANOPY_PUFFS) {
+    r -= p.weight * p.r * p.r;
+    if (r <= 0) return p;
+  }
+  return CANOPY_PUFFS[0];
+}
+
+function generateLeaves(count = 280) {
+  const canopy = document.getElementById('canopy');
+  canopy.innerHTML = '';
+  const leaves = [];
+  for (let i = 0; i < count; i++) {
+    const puff = pickPuff();
+    // Random point within the puff (sqrt for area-uniform distribution)
+    const angle = Math.random() * Math.PI * 2;
+    const radius = Math.sqrt(Math.random()) * puff.r;
+    const xPct = puff.cx + Math.cos(angle) * radius;
+    const yPct = puff.cy + Math.sin(angle) * radius * 0.85; // slightly flattened
+
+    const leaf = document.createElement('div');
+    leaf.className = 'leaf';
+    leaf.style.setProperty('--leaf-x', xPct + '%');
+    leaf.style.setProperty('--leaf-y', yPct + '%');
+    leaf.style.setProperty('--leaf-size', (16 + Math.random() * 12) + 'px');
+    leaf.style.setProperty('--rot', (Math.random() * 360) + 'deg');
+    leaf.style.setProperty('--scale', (0.8 + Math.random() * 0.5));
+    // Fresh greens: yellow-green to deep green
+    leaf.style.setProperty('--hue', Math.floor(70 + Math.random() * 50));
+    leaf.style.setProperty('--light', (45 + Math.random() * 22) + '%');
+    leaf.style.setProperty('--delay', (Math.random() * 3) + 's');
+    leaf.style.setProperty('--duration', (4 + Math.random() * 4) + 's');
+    leaf.style.setProperty('--drift', ((Math.random() - 0.5) * 600) + 'px');
+    leaf.style.setProperty('--spin', (360 + Math.random() * 1440) * (Math.random() < 0.5 ? -1 : 1) + 'deg');
+    canopy.appendChild(leaf);
+    leaves.push(leaf);
+  }
+  return leaves;
+}
+
+function dropLeaves(leaves) {
+  leaves.forEach(l => l.classList.add('falling'));
+}
+
+/* ========================================
+   Photo positioning & rendering
+======================================== */
+const photoPositions = []; // { x: %, y: %, rot: deg }
+
+function generatePhotoPosition(index, total) {
+  // Hang photos as ornaments INSIDE the canopy area (where the leaves are).
+  // Pick a random canopy puff and place the photo near its center.
+  // Convert puff coords (within .canopy container) to viewport % coords.
+  // .canopy is at top:5% left:10% width:80% height:44% of viewport.
+  const puff = CANOPY_PUFFS[Math.floor(Math.random() * CANOPY_PUFFS.length)];
+
+  // Random offset within the puff, biased toward center
+  const angle = Math.random() * Math.PI * 2;
+  const r = Math.sqrt(Math.random()) * puff.r * 0.7;
+  const localX = puff.cx + Math.cos(angle) * r;
+  const localY = puff.cy + Math.sin(angle) * r * 0.8;
+
+  // Map .canopy local % → viewport %
+  // viewport_x = canopy.left + (localX / 100) * canopy.width
+  const xPct = 10 + (localX / 100) * 80;
+  const yPct = 5  + (localY / 100) * 44;
+
+  const rot = (Math.random() - 0.5) * 24;
+  return { x: xPct, y: yPct, rot };
+}
+
+function renderPhoto(memory, animateIn = false, index = 0) {
+  const photos = document.getElementById('photos');
+  const div = document.createElement('div');
+  div.className = 'photo' + (memory.caption ? ' has-caption' : '');
+  div.style.left = memory.position.x + '%';
+  div.style.top = memory.position.y + '%';
+  div.style.setProperty('--rot', memory.position.rot + 'deg');
+  div.dataset.id = memory.id;
+
+  const url = URL.createObjectURL(memory.blob);
+  div.innerHTML = `
+    <img src="${url}" alt="">
+    ${memory.caption ? `<div class="caption-preview">${escapeHtml(memory.caption)}</div>` : ''}
+    ${memory.caption ? `<div class="badge">♥</div>` : ''}
+  `;
+  div.addEventListener('click', () => openLightbox(memory.id));
+  photos.appendChild(div);
+
+  if (animateIn) {
+    div.style.setProperty('--photo-delay', (index * 0.08) + 's');
+    requestAnimationFrame(() => div.classList.add('shown'));
+  } else {
+    div.classList.add('shown');
+  }
+  return div;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+/* ========================================
+   Lightbox
+======================================== */
+let currentLightboxIndex = -1;
+let allMemoriesCache = [];
+
+function openLightbox(id) {
+  const idx = allMemoriesCache.findIndex(m => m.id === id);
+  if (idx < 0) return;
+  currentLightboxIndex = idx;
+  showLightboxItem();
+  document.getElementById('lightbox').classList.add('show');
+}
+function showLightboxItem() {
+  const m = allMemoriesCache[currentLightboxIndex];
+  if (!m) return;
+  const img = document.getElementById('lightbox-img');
+  img.src = URL.createObjectURL(m.blob);
+  document.getElementById('lightbox-caption').textContent = m.caption || '';
+}
+function closeLightbox() {
+  document.getElementById('lightbox').classList.remove('show');
+}
+function nextLightbox(dir) {
+  currentLightboxIndex = (currentLightboxIndex + dir + allMemoriesCache.length) % allMemoriesCache.length;
+  showLightboxItem();
+}
+
+document.getElementById('lightbox-close').onclick = closeLightbox;
+document.getElementById('lightbox-prev').onclick = () => nextLightbox(-1);
+document.getElementById('lightbox-next').onclick = () => nextLightbox(1);
+document.getElementById('lightbox').addEventListener('click', e => {
+  if (e.target.id === 'lightbox') closeLightbox();
+});
+document.addEventListener('keydown', e => {
+  if (!document.getElementById('lightbox').classList.contains('show')) return;
+  if (e.key === 'Escape') closeLightbox();
+  if (e.key === 'ArrowLeft') nextLightbox(-1);
+  if (e.key === 'ArrowRight') nextLightbox(1);
+});
+
+/* ========================================
+   Add memory modal
+======================================== */
+const modalAdd = document.getElementById('modal-add');
+const dropZone = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+const previewList = document.getElementById('preview-list');
+let pendingFiles = []; // {file, caption}
+
+function openAddModal() {
+  pendingFiles = [];
+  previewList.innerHTML = '';
+  modalAdd.classList.add('show');
+}
+function closeAddModal() {
+  modalAdd.classList.remove('show');
+  pendingFiles = [];
+  previewList.innerHTML = '';
+}
+
+document.getElementById('btn-add').onclick = openAddModal;
+document.getElementById('btn-add-cancel').onclick = closeAddModal;
+modalAdd.addEventListener('click', e => {
+  if (e.target === modalAdd) closeAddModal();
+});
+
+dropZone.onclick = () => fileInput.click();
+dropZone.addEventListener('dragover', e => {
+  e.preventDefault();
+  dropZone.classList.add('dragover');
+});
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('dragover');
+  handleFiles(e.dataTransfer.files);
+});
+fileInput.onchange = e => handleFiles(e.target.files);
+
+function handleFiles(files) {
+  Array.from(files).forEach(file => {
+    if (!file.type.startsWith('image/')) return;
+    const item = { file, caption: '' };
+    pendingFiles.push(item);
+    addPreview(item);
+  });
+}
+
+function addPreview(item) {
+  const div = document.createElement('div');
+  div.className = 'preview-item';
+  const url = URL.createObjectURL(item.file);
+  div.innerHTML = `
+    <img src="${url}" alt="">
+    <input type="text" placeholder="Lời nhắn (tùy chọn)..." maxlength="80">
+    <button class="remove" title="Bỏ ảnh này">✕</button>
+  `;
+  div.querySelector('input').oninput = e => { item.caption = e.target.value; };
+  div.querySelector('.remove').onclick = () => {
+    pendingFiles = pendingFiles.filter(p => p !== item);
+    div.remove();
+  };
+  previewList.appendChild(div);
+}
+
+document.getElementById('btn-add-save').onclick = async () => {
+  if (pendingFiles.length === 0) {
+    closeAddModal();
+    return;
+  }
+  const saveBtn = document.getElementById('btn-add-save');
+  saveBtn.disabled = true;
+  saveBtn.textContent = 'Đang lưu...';
+
+  const existing = await dbGetAll('memories');
+  const startIdx = existing.length;
+
+  for (let i = 0; i < pendingFiles.length; i++) {
+    const item = pendingFiles[i];
+    const blob = await resizeImage(item.file, 700);
+    const memory = {
+      id: 'mem_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8),
+      blob,
+      caption: item.caption.trim(),
+      position: generatePhotoPosition(startIdx + i, startIdx + pendingFiles.length + 5),
+      createdAt: Date.now()
+    };
+    await dbAdd('memories', memory);
+    allMemoriesCache.push(memory);
+    renderPhoto(memory, true, i);
+  }
+
+  hideEmptyHint();
+  saveBtn.disabled = false;
+  saveBtn.textContent = 'Treo lên cây';
+  closeAddModal();
+};
+
+/* ========================================
+   Music modal
+======================================== */
+const modalMusic = document.getElementById('modal-music');
+const audioEl = document.getElementById('bg-audio');
+const musicDrop = document.getElementById('music-drop');
+const musicInput = document.getElementById('music-input');
+const musicCurrent = document.getElementById('music-current');
+const musicStatus = document.getElementById('music-status');
+const musicLabel = document.getElementById('music-label');
+
+document.getElementById('btn-music').onclick = () => modalMusic.classList.add('show');
+document.getElementById('btn-music-cancel').onclick = () => modalMusic.classList.remove('show');
+modalMusic.addEventListener('click', e => { if (e.target === modalMusic) modalMusic.classList.remove('show'); });
+
+musicDrop.onclick = () => musicInput.click();
+musicInput.onchange = async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  await dbAdd('settings', { key: 'music', blob: file, name: file.name });
+  loadMusicFromBlob(file, file.name);
+  document.getElementById('btn-music-remove').style.display = '';
+};
+
+document.getElementById('btn-music-remove').onclick = async () => {
+  await dbDelete('settings', 'music');
+  audioEl.pause();
+  audioEl.src = '';
+  musicCurrent.innerHTML = '<strong>Bấm để chọn file nhạc</strong>';
+  musicStatus.classList.remove('show');
+  musicLabel.textContent = 'Nhạc nền';
+  document.getElementById('btn-music-remove').style.display = 'none';
+  document.getElementById('btn-music-toggle').textContent = '▶ Phát';
+};
+
+document.getElementById('btn-music-toggle').onclick = () => {
+  if (!audioEl.src) {
+    alert('Hãy chọn file nhạc trước nhé!');
+    return;
+  }
+  if (audioEl.paused) {
+    audioEl.play();
+  } else {
+    audioEl.pause();
+  }
+};
+
+audioEl.addEventListener('play', () => {
+  musicStatus.classList.add('show');
+  musicLabel.textContent = 'Đang phát';
+  document.getElementById('btn-music-toggle').textContent = '⏸ Tạm dừng';
+});
+audioEl.addEventListener('pause', () => {
+  musicStatus.classList.remove('show');
+  musicLabel.textContent = 'Nhạc nền';
+  document.getElementById('btn-music-toggle').textContent = '▶ Phát';
+});
+
+function loadMusicFromBlob(blob, name) {
+  const url = URL.createObjectURL(blob);
+  audioEl.src = url;
+  audioEl.volume = 0.5;
+  musicCurrent.innerHTML = `<strong>🎵 ${escapeHtml(name || 'nhạc nền')}</strong><br><small>Bấm để đổi file khác</small>`;
+}
+
+/* ========================================
+   Fullscreen + Reset
+======================================== */
+document.getElementById('btn-fullscreen').onclick = () => {
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen();
+  } else {
+    document.exitFullscreen();
+  }
+};
+
+document.getElementById('btn-reset').onclick = async () => {
+  if (!confirm('Xóa toàn bộ kỉ niệm trên cây? Hành động này không thể hoàn tác.')) return;
+  await dbClear('memories');
+  allMemoriesCache = [];
+  document.getElementById('photos').innerHTML = '';
+  showEmptyHint();
+};
+
+function hideEmptyHint() {
+  document.getElementById('empty-hint').style.display = 'none';
+}
+function showEmptyHint() {
+  document.getElementById('empty-hint').style.display = '';
+}
+
+/* ========================================
+   Init
+======================================== */
+async function init() {
+  // Generate the canopy of leaves
+  const leaves = generateLeaves(300);
+
+  // Load saved memories
+  const memories = await dbGetAll('memories');
+  memories.sort((a, b) => a.createdAt - b.createdAt);
+
+  // Migrate old ground-level positions (y >= 50) to canopy positions
+  for (let i = 0; i < memories.length; i++) {
+    const p = memories[i].position;
+    if (!p || p.y >= 50) {
+      memories[i].position = generatePhotoPosition(i, memories.length);
+      await dbAdd('memories', memories[i]);
+    }
+  }
+
+  allMemoriesCache = memories;
+
+  // Render photos but keep them invisible until leaves drop
+  memories.forEach((m, i) => {
+    const el = renderPhoto(m, false, i);
+    el.classList.remove('shown');
+    el.style.opacity = '0';
+  });
+
+  if (memories.length > 0) hideEmptyHint();
+
+  // Drop the leaves after a short delay
+  setTimeout(() => {
+    dropLeaves(leaves);
+
+    // After leaves start falling, fade in photos
+    setTimeout(() => {
+      document.querySelectorAll('.photo').forEach((el, i) => {
+        el.style.removeProperty('opacity');
+        el.style.setProperty('--photo-delay', (i * 0.06) + 's');
+        el.classList.add('shown');
+      });
+    }, 1500);
+  }, 1800);
+
+  // Load music if present
+  const musicRecord = await dbGet('settings', 'music');
+  if (musicRecord && musicRecord.blob) {
+    loadMusicFromBlob(musicRecord.blob, musicRecord.name);
+    document.getElementById('btn-music-remove').style.display = '';
+  }
+}
+
+init().catch(err => {
+  console.error(err);
+  alert('Có lỗi khi khởi tạo: ' + err.message);
+});
+</script>
+</body>
+</html>

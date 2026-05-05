@@ -1,0 +1,1521 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Cây Kí Ức 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Quicksand:wght@400;500;600&display=swap" rel="stylesheet">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; font-family: 'Quicksand', sans-serif; background: #b8e0f0; }
+
+  #canvas-container { position: fixed; inset: 0; z-index: 0; }
+  #canvas-container canvas { display: block; outline: none; }
+
+  /* Title */
+  .title {
+    position: fixed;
+    top: 4%;
+    left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
+    z-index: 10;
+    pointer-events: none;
+    text-shadow: 0 2px 8px rgba(255,255,255,0.5);
+  }
+  .title h1 {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: clamp(46px, 6.5vw, 84px);
+    color: #3d2818;
+    font-weight: 600;
+    font-style: italic;
+    letter-spacing: 4px;
+  }
+  .title p {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: clamp(15px, 1.6vw, 20px);
+    color: #4a3a25;
+    font-style: italic;
+    margin-top: -4px;
+    opacity: 0.85;
+    letter-spacing: 1px;
+  }
+
+  /* Top bar */
+  .topbar {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    display: flex;
+    gap: 8px;
+    z-index: 100;
+  }
+  .btn {
+    padding: 10px 16px;
+    border: none;
+    border-radius: 24px;
+    background: rgba(255,255,255,0.9);
+    color: #4a3520;
+    font-family: 'Quicksand', sans-serif;
+    font-weight: 600;
+    font-size: 14px;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    transition: all 0.2s;
+    backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+  .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+  .btn-primary {
+    background: linear-gradient(135deg, #7cb342, #558b2f);
+    color: white;
+  }
+  .btn-icon { font-size: 16px; }
+
+  /* Hint pill */
+  .hint {
+    position: fixed;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(255,255,255,0.9);
+    padding: 10px 18px;
+    border-radius: 20px;
+    font-size: 13px;
+    color: #5a4a35;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.15);
+    z-index: 50;
+    backdrop-filter: blur(6px);
+  }
+  .hint kbd {
+    background: #4a3520;
+    color: white;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 11px;
+    margin: 0 2px;
+  }
+
+  /* Loading */
+  .loader {
+    position: fixed;
+    inset: 0;
+    background: linear-gradient(to bottom, #a4d4ec, #d4ecf7);
+    z-index: 5000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    transition: opacity 0.6s, visibility 0.6s;
+  }
+  .loader.hidden { opacity: 0; visibility: hidden; }
+  .loader-text {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 28px;
+    font-style: italic;
+    color: #4a3520;
+    margin-top: 20px;
+  }
+  .spinner {
+    width: 50px;
+    height: 50px;
+    border: 4px solid rgba(74, 53, 32, 0.2);
+    border-top-color: #4a3520;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Empty state hint */
+  .empty-hint {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    z-index: 30;
+    background: rgba(255,255,255,0.9);
+    padding: 20px 28px;
+    border-radius: 16px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+    pointer-events: none;
+    backdrop-filter: blur(8px);
+    animation: bobUp 2.4s ease-in-out infinite;
+  }
+  @keyframes bobUp {
+    0%, 100% { transform: translate(-50%, -50%); }
+    50% { transform: translate(-50%, calc(-50% - 6px)); }
+  }
+  .empty-hint p { color: #5a4a35; font-size: 14px; font-weight: 500; margin: 4px 0; }
+  .empty-hint .big { font-size: 18px; font-family: 'Cormorant Garamond', serif; font-style: italic; }
+
+  /* Modals */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.7);
+    z-index: 1000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    backdrop-filter: blur(4px);
+  }
+  .modal-overlay.show { display: flex; }
+  .modal {
+    background: white;
+    border-radius: 16px;
+    max-width: 600px;
+    width: 100%;
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 24px;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.3);
+  }
+  .modal h2 {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 32px;
+    font-style: italic;
+    color: #4a3520;
+    margin-bottom: 16px;
+  }
+
+  .drop-zone {
+    border: 2px dashed #aed581;
+    border-radius: 12px;
+    padding: 32px 16px;
+    text-align: center;
+    background: #f9fbf3;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-bottom: 16px;
+  }
+  .drop-zone:hover, .drop-zone.dragover {
+    background: #f1f8e2;
+    border-color: #7cb342;
+  }
+  .drop-zone .icon { font-size: 40px; margin-bottom: 8px; }
+  .drop-zone p { color: #5a4a35; font-size: 14px; }
+  .drop-zone small { color: #888; font-size: 12px; }
+
+  .preview-list {
+    display: flex; flex-direction: column; gap: 12px;
+    max-height: 300px; overflow-y: auto;
+    margin-bottom: 16px; padding: 4px;
+  }
+  .preview-item {
+    display: flex; gap: 12px; padding: 8px;
+    background: #f9fbf3; border-radius: 8px;
+    align-items: center;
+  }
+  .preview-item img {
+    width: 64px; height: 64px;
+    object-fit: cover; border-radius: 6px;
+    flex-shrink: 0;
+  }
+  .preview-item input {
+    flex: 1; border: 1px solid #ddd; border-radius: 6px;
+    padding: 8px; font-family: inherit; font-size: 14px;
+  }
+  .preview-item .remove {
+    background: #ffe0e0; border: none; border-radius: 50%;
+    width: 28px; height: 28px; cursor: pointer;
+    color: #c62828; font-size: 16px;
+  }
+
+  .modal-actions {
+    display: flex; gap: 8px; justify-content: flex-end;
+  }
+  .btn-cancel { background: #eee; color: #555; }
+
+  /* Lightbox */
+  .lightbox {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.92);
+    z-index: 2000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    padding: 20px;
+  }
+  .lightbox.show { display: flex; }
+  .lightbox-img {
+    max-width: 90vw; max-height: 75vh;
+    object-fit: contain; border-radius: 8px;
+    box-shadow: 0 8px 40px rgba(0,0,0,0.5);
+  }
+  .lightbox-caption {
+    margin-top: 20px;
+    color: white;
+    font-family: 'Cormorant Garamond', serif;
+    font-style: italic;
+    font-size: 28px;
+    text-align: center;
+    max-width: 80vw;
+  }
+  .lightbox-close, .lightbox-nav {
+    position: absolute;
+    background: rgba(255,255,255,0.2);
+    border: none; color: white;
+    border-radius: 50%; cursor: pointer;
+  }
+  .lightbox-close { top: 20px; right: 20px; width: 44px; height: 44px; font-size: 20px; }
+  .lightbox-nav { top: 50%; transform: translateY(-50%); width: 50px; height: 50px; font-size: 24px; }
+  .lightbox-prev { left: 20px; }
+  .lightbox-next { right: 20px; }
+
+  .music-status {
+    position: fixed;
+    bottom: 16px;
+    left: 16px;
+    background: rgba(255,255,255,0.9);
+    padding: 8px 14px;
+    border-radius: 20px;
+    font-size: 12px;
+    color: #5a4a35;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    display: none;
+    align-items: center;
+    gap: 6px;
+    z-index: 50;
+  }
+  .music-status.show { display: flex; }
+  .music-status .dot {
+    width: 8px; height: 8px;
+    background: #7cb342; border-radius: 50%;
+    animation: pulse 1.5s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+  @media (max-width: 600px) {
+    .topbar { top: 8px; right: 8px; flex-wrap: wrap; justify-content: flex-end; }
+    .btn { padding: 8px 12px; font-size: 12px; }
+    .hint { font-size: 11px; padding: 8px 12px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="canvas-container"></div>
+
+<div class="title">
+  <h1>Cây Kí Ức</h1>
+  <p>"Lưu giữ những khoảnh khắc đã qua"</p>
+</div>
+
+<div class="topbar">
+  <button class="btn btn-primary" id="btn-add">
+    <span class="btn-icon">+</span> Thêm kỉ niệm
+  </button>
+  <button class="btn" id="btn-music">
+    <span class="btn-icon">🎵</span> <span id="music-label">Nhạc nền</span>
+  </button>
+  <button class="btn" id="btn-leaves" title="Lá rơi để lộ kỉ niệm">
+    <span class="btn-icon">🍃</span> Lá rơi
+  </button>
+  <button class="btn" id="btn-fullscreen"><span class="btn-icon">⛶</span></button>
+  <button class="btn" id="btn-reset" title="Xóa toàn bộ kỉ niệm"><span class="btn-icon">🔄</span></button>
+</div>
+
+<div class="hint">
+  Kéo để xoay • Cuộn để zoom (có thể vào hẳn trong cây) • Click ảnh để xem
+</div>
+
+<div class="empty-hint" id="empty-hint" style="display:none">
+  <p class="big">Cây của bạn còn trống ✨</p>
+  <p>Bấm "Thêm kỉ niệm" ở góc phải</p>
+</div>
+
+<div class="loader" id="loader">
+  <div class="spinner"></div>
+  <div class="loader-text">Đang dựng cây kí ức…</div>
+</div>
+
+<div class="music-status" id="music-status">
+  <span class="dot"></span><span>Đang phát nhạc</span>
+</div>
+
+<!-- Add memory modal -->
+<div class="modal-overlay" id="modal-add">
+  <div class="modal">
+    <h2>Thêm kỉ niệm mới</h2>
+    <div class="drop-zone" id="drop-zone">
+      <div class="icon">📷</div>
+      <p><strong>Kéo thả ảnh vào đây</strong> hoặc bấm để chọn</p>
+      <small>Có thể chọn nhiều ảnh cùng lúc</small>
+      <input type="file" id="file-input" accept="image/*" multiple style="display:none">
+    </div>
+    <div class="preview-list" id="preview-list"></div>
+    <div class="modal-actions">
+      <button class="btn btn-cancel" id="btn-add-cancel">Hủy</button>
+      <button class="btn btn-primary" id="btn-add-save">Treo lên cây</button>
+    </div>
+  </div>
+</div>
+
+<!-- Music modal -->
+<div class="modal-overlay" id="modal-music">
+  <div class="modal">
+    <h2>Nhạc nền</h2>
+    <p style="color:#666; margin-bottom:16px; font-size:14px;">Tải lên file nhạc (.mp3) để phát khi xem cây kí ức.</p>
+    <div class="drop-zone" id="music-drop">
+      <div class="icon">🎵</div>
+      <p id="music-current"><strong>Bấm để chọn file nhạc</strong></p>
+      <small>Định dạng .mp3, .wav, .ogg</small>
+      <input type="file" id="music-input" accept="audio/*" style="display:none">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-cancel" id="btn-music-remove" style="display:none">Xóa nhạc</button>
+      <button class="btn btn-cancel" id="btn-music-cancel">Đóng</button>
+      <button class="btn btn-primary" id="btn-music-toggle">▶ Phát</button>
+    </div>
+  </div>
+</div>
+
+<!-- Lightbox -->
+<div class="lightbox" id="lightbox">
+  <button class="lightbox-close" id="lightbox-close">✕</button>
+  <button class="lightbox-nav lightbox-prev" id="lightbox-prev">‹</button>
+  <button class="lightbox-nav lightbox-next" id="lightbox-next">›</button>
+  <img class="lightbox-img" id="lightbox-img" alt="">
+  <div class="lightbox-caption" id="lightbox-caption"></div>
+</div>
+
+<audio id="bg-audio" loop></audio>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/* ============================================================
+   IndexedDB - same store as 2D version (data carries over)
+============================================================ */
+const DB_NAME = 'cay-ki-uc';
+const DB_VERSION = 1;
+let dbInstance = null;
+
+function openDB() {
+  return new Promise((resolve, reject) => {
+    if (dbInstance) return resolve(dbInstance);
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = (e) => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains('memories')) {
+        const s = db.createObjectStore('memories', { keyPath: 'id' });
+        s.createIndex('createdAt', 'createdAt');
+      }
+      if (!db.objectStoreNames.contains('settings')) {
+        db.createObjectStore('settings', { keyPath: 'key' });
+      }
+    };
+    req.onsuccess = (e) => { dbInstance = e.target.result; resolve(dbInstance); };
+    req.onerror = (e) => reject(e.target.error);
+  });
+}
+async function dbAdd(store, value) {
+  const db = await openDB();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(store, 'readwrite');
+    tx.objectStore(store).put(value);
+    tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error);
+  });
+}
+async function dbGetAll(store) {
+  const db = await openDB();
+  return new Promise((res, rej) => {
+    const r = db.transaction(store).objectStore(store).getAll();
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+async function dbGet(store, key) {
+  const db = await openDB();
+  return new Promise((res, rej) => {
+    const r = db.transaction(store).objectStore(store).get(key);
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+async function dbDelete(store, key) {
+  const db = await openDB();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(store, 'readwrite');
+    tx.objectStore(store).delete(key);
+    tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error);
+  });
+}
+async function dbClear(store) {
+  const db = await openDB();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(store, 'readwrite');
+    tx.objectStore(store).clear();
+    tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error);
+  });
+}
+
+async function resizeImage(file, maxSize = 800) {
+  const dataUrl = await new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result); r.onerror = rej;
+    r.readAsDataURL(file);
+  });
+  const img = await new Promise((res, rej) => {
+    const i = new Image();
+    i.onload = () => res(i); i.onerror = rej;
+    i.src = dataUrl;
+  });
+  const ratio = Math.min(maxSize / img.width, maxSize / img.height, 1);
+  const w = Math.round(img.width * ratio);
+  const h = Math.round(img.height * ratio);
+  const canvas = document.createElement('canvas');
+  canvas.width = w; canvas.height = h;
+  canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+  return await new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.85));
+}
+
+/* ============================================================
+   Three.js scene setup
+============================================================ */
+const container = document.getElementById('canvas-container');
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0xcfe6f0, 35, 90);
+
+const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 200);
+camera.position.set(0, 8, 22);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.25;
+container.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 7, 0);
+controls.minDistance = 3;   // can zoom in among the leaves/photos
+controls.maxDistance = 55;
+controls.maxPolarAngle = Math.PI * 0.49;
+controls.minPolarAngle = Math.PI * 0.15;
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.autoRotate = true;
+controls.autoRotateSpeed = 0.35;
+
+/* ============================================================
+   Lighting
+============================================================ */
+const hemi = new THREE.HemisphereLight(0xfff8e7, 0xa89968, 0.95);
+scene.add(hemi);
+
+const sun = new THREE.DirectionalLight(0xfff5dc, 1.4);
+sun.position.set(18, 28, 14);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -22;
+sun.shadow.camera.right = 22;
+sun.shadow.camera.top = 28;
+sun.shadow.camera.bottom = -4;
+sun.shadow.camera.near = 5;
+sun.shadow.camera.far = 70;
+sun.shadow.bias = -0.0005;
+scene.add(sun);
+
+const fill = new THREE.DirectionalLight(0xc8d8e8, 0.7);
+fill.position.set(-12, 14, -8);
+scene.add(fill);
+
+// Camera-side ambient bounce so tree never goes pitch-black from any angle
+const rim = new THREE.DirectionalLight(0xffe8c8, 0.45);
+rim.position.set(0, 8, 25);
+scene.add(rim);
+
+/* ============================================================
+   Sky (gradient via shader)
+============================================================ */
+{
+  const skyGeom = new THREE.SphereGeometry(85, 32, 16);
+  const skyMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    uniforms: {
+      topColor:    { value: new THREE.Color(0x6ab2d8) },
+      midColor:    { value: new THREE.Color(0xc8e0ed) },
+      bottomColor: { value: new THREE.Color(0xead9a8) },
+    },
+    vertexShader: `
+      varying vec3 vWorld;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorld = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 topColor; uniform vec3 midColor; uniform vec3 bottomColor;
+      varying vec3 vWorld;
+      void main() {
+        float h = normalize(vWorld).y;
+        vec3 col;
+        if (h > 0.0) col = mix(midColor, topColor, smoothstep(0.0, 0.7, h));
+        else col = mix(midColor, bottomColor, smoothstep(0.0, -0.3, h));
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `
+  });
+  const sky = new THREE.Mesh(skyGeom, skyMat);
+  scene.add(sky);
+}
+
+/* ============================================================
+   Ground + grass
+============================================================ */
+{
+  // Ground texture
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(128, 128, 30, 128, 128, 180);
+  g.addColorStop(0, '#d4c799');
+  g.addColorStop(0.5, '#c0b482');
+  g.addColorStop(1, '#a89968');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 256, 256);
+  // Add specks
+  for (let i = 0; i < 600; i++) {
+    ctx.fillStyle = `rgba(${80 + Math.random() * 60}, ${70 + Math.random() * 50}, ${40 + Math.random() * 40}, ${Math.random() * 0.4})`;
+    ctx.fillRect(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 2, 1);
+  }
+  const groundTex = new THREE.CanvasTexture(c);
+  groundTex.wrapS = groundTex.wrapT = THREE.RepeatWrapping;
+  groundTex.repeat.set(8, 8);
+  groundTex.colorSpace = THREE.SRGBColorSpace;
+
+  const groundGeom = new THREE.CircleGeometry(45, 64);
+  const groundMat = new THREE.MeshStandardMaterial({
+    map: groundTex, color: 0xc8b88a, roughness: 0.95
+  });
+  const ground = new THREE.Mesh(groundGeom, groundMat);
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  scene.add(ground);
+}
+
+// Grass tufts
+{
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 64;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 64, 64);
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 12; i++) {
+    const x = 8 + Math.random() * 48;
+    const h = 30 + Math.random() * 28;
+    ctx.strokeStyle = `hsl(${80 + Math.random() * 30}, 50%, ${30 + Math.random() * 20}%)`;
+    ctx.lineWidth = 1.5 + Math.random();
+    ctx.beginPath();
+    ctx.moveTo(x, 64);
+    ctx.quadraticCurveTo(x + (Math.random() - 0.5) * 6, 64 - h * 0.5, x + (Math.random() - 0.5) * 10, 64 - h);
+    ctx.stroke();
+  }
+  const grassTex = new THREE.CanvasTexture(c);
+  grassTex.colorSpace = THREE.SRGBColorSpace;
+
+  const tuftGeom = new THREE.PlaneGeometry(0.7, 0.7);
+  const tuftMat = new THREE.MeshStandardMaterial({
+    map: grassTex,
+    transparent: true, alphaTest: 0.3,
+    side: THREE.DoubleSide, roughness: 1
+  });
+  const grassCount = 350;
+  const grass = new THREE.InstancedMesh(tuftGeom, tuftMat, grassCount);
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < grassCount; i++) {
+    const r = 5 + Math.sqrt(Math.random()) * 22;
+    const a = Math.random() * Math.PI * 2;
+    dummy.position.set(Math.cos(a) * r, 0.32, Math.sin(a) * r);
+    dummy.rotation.y = Math.random() * Math.PI;
+    dummy.scale.setScalar(0.7 + Math.random() * 0.6);
+    dummy.updateMatrix();
+    grass.setMatrixAt(i, dummy.matrix);
+  }
+  scene.add(grass);
+}
+
+/* ============================================================
+   TREE: trunk, branches (recursive), leaf cluster collection
+============================================================ */
+function makeBarkMaterial() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const ctx = c.getContext('2d');
+  // Base — much lighter so it doesn't go silhouette-dark
+  const g = ctx.createLinearGradient(0, 0, 256, 0);
+  g.addColorStop(0, '#8a5a30');
+  g.addColorStop(0.5, '#b8825a');
+  g.addColorStop(1, '#7a4f28');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 256, 256);
+  // Vertical streaks
+  for (let i = 0; i < 60; i++) {
+    const x = Math.random() * 256;
+    const w = 1 + Math.random() * 5;
+    ctx.fillStyle = `rgba(${50 + Math.random() * 30}, ${30 + Math.random() * 20}, 15, ${0.25 + Math.random() * 0.35})`;
+    ctx.fillRect(x, 0, w, 256);
+  }
+  // Knots / cracks
+  for (let i = 0; i < 25; i++) {
+    const y = Math.random() * 256;
+    const x = Math.random() * 256;
+    const w = 15 + Math.random() * 80;
+    ctx.fillStyle = `rgba(40, 22, 8, ${0.2 + Math.random() * 0.3})`;
+    ctx.fillRect(x, y, w, 1 + Math.random() * 2);
+  }
+  // Highlights
+  for (let i = 0; i < 35; i++) {
+    const x = Math.random() * 256;
+    const w = 1 + Math.random() * 3;
+    ctx.fillStyle = `rgba(200, 160, 110, ${0.2 + Math.random() * 0.25})`;
+    ctx.fillRect(x, 0, w, 256);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshStandardMaterial({
+    map: tex, color: 0xffffff, roughness: 0.88, metalness: 0
+  });
+}
+const barkMat = makeBarkMaterial();
+
+const treeGroup = new THREE.Group();
+scene.add(treeGroup);
+
+const leafClusterPositions = []; // Vector3[]
+const leafClusterRadii = [];
+
+// Build a single segment (a tapered, curved cylinder)
+function makeBranchSegment(start, end, radiusStart, radiusEnd, segments = 1, curve = 0) {
+  // Build a tube along a slightly curved path from start to end
+  const dir = new THREE.Vector3().subVectors(end, start);
+  const length = dir.length();
+  const points = [];
+  const sampleCount = Math.max(2, segments * 4);
+  for (let i = 0; i <= sampleCount; i++) {
+    const t = i / sampleCount;
+    const p = new THREE.Vector3().lerpVectors(start, end, t);
+    // Add a curve perpendicular to dir
+    if (curve !== 0) {
+      const perp = new THREE.Vector3(0, 1, 0).cross(dir).normalize();
+      if (perp.lengthSq() < 0.001) perp.set(1, 0, 0);
+      const bend = Math.sin(t * Math.PI) * curve * length;
+      p.addScaledVector(perp, bend);
+    }
+    points.push(p);
+  }
+  const path = new THREE.CatmullRomCurve3(points);
+  const tubeSegments = Math.max(8, segments * 6);
+  const radialSegments = 8;
+  const geom = new THREE.TubeGeometry(path, tubeSegments, radiusStart, radialSegments, false);
+
+  // Taper: scale radial offset based on segment index
+  const pos = geom.attributes.position;
+  const tmp = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    // Each ring has (radialSegments + 1) verts; segment index = floor(i / (radialSegments+1))
+    const segIdx = Math.floor(i / (radialSegments + 1));
+    const t = segIdx / tubeSegments;
+    const r = THREE.MathUtils.lerp(1, radiusEnd / radiusStart, t);
+    // Get center of this ring
+    const ringT = segIdx / tubeSegments;
+    const center = path.getPoint(ringT);
+    tmp.set(pos.getX(i), pos.getY(i), pos.getZ(i));
+    tmp.sub(center).multiplyScalar(r).add(center);
+    pos.setXYZ(i, tmp.x, tmp.y, tmp.z);
+  }
+  geom.computeVertexNormals();
+  const mesh = new THREE.Mesh(geom, barkMat);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+// Recursive branch builder
+function buildBranch(start, direction, length, radius, depth, options = {}) {
+  const end = start.clone().addScaledVector(direction, length);
+  const curve = (Math.random() - 0.5) * 0.15;
+  const segMesh = makeBranchSegment(start, end, radius, radius * 0.65, 2, curve);
+  treeGroup.add(segMesh);
+
+  if (depth <= 1) {
+    // Leaf cluster at tip
+    leafClusterPositions.push(end.clone());
+    leafClusterRadii.push(0.9 + Math.random() * 0.7);
+    // Maybe an extra tip cluster slightly offset
+    if (Math.random() < 0.4) {
+      const off = end.clone().addScaledVector(direction, length * 0.4);
+      leafClusterPositions.push(off);
+      leafClusterRadii.push(0.6 + Math.random() * 0.4);
+    }
+    return;
+  }
+
+  // Number of children
+  const numChildren = depth >= 4 ? 3 : 2 + (Math.random() < 0.5 ? 1 : 0);
+  for (let i = 0; i < numChildren; i++) {
+    const newDir = direction.clone();
+    // Pick a random axis perpendicular to direction
+    let axis = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5);
+    axis.cross(direction);
+    if (axis.lengthSq() < 0.001) axis.set(1, 0, 0);
+    axis.normalize();
+    // Tilt outward & upward
+    const tilt = (Math.PI / 4) * (0.6 + Math.random() * 0.7);
+    newDir.applyAxisAngle(axis, tilt);
+    // Slight upward bias to keep branches reaching for sky
+    newDir.y = Math.max(newDir.y, 0.1);
+    newDir.normalize();
+
+    const childLen = length * (0.62 + Math.random() * 0.18);
+    const childRad = radius * (0.62 + Math.random() * 0.1);
+    buildBranch(end, newDir, childLen, childRad, depth - 1, options);
+  }
+}
+
+// Build the tree
+{
+  // Trunk: vertical with very slight lean
+  const trunkStart = new THREE.Vector3(0, 0, 0);
+  const trunkDir = new THREE.Vector3(0, 1, 0).normalize();
+  const trunkLen = 7;
+  const trunkRadius = 1.1;
+
+  // The trunk itself (one fat segment)
+  const trunkEnd = trunkStart.clone().addScaledVector(trunkDir, trunkLen);
+  const trunkMesh = makeBranchSegment(trunkStart, trunkEnd, trunkRadius, trunkRadius * 0.55, 4, 0.04);
+  treeGroup.add(trunkMesh);
+
+  // From trunk end, spawn major branches
+  const numMain = 6;
+  for (let i = 0; i < numMain; i++) {
+    const a = (i / numMain) * Math.PI * 2 + Math.random() * 0.4;
+    const dir = new THREE.Vector3(
+      Math.cos(a) * 0.7,
+      0.65 + Math.random() * 0.2,
+      Math.sin(a) * 0.7
+    ).normalize();
+    const len = 3.2 + Math.random() * 1.0;
+    const r = trunkRadius * 0.55;
+    buildBranch(trunkEnd, dir, len, r, 4);
+  }
+  // A few branches from middle of trunk for fullness
+  for (let i = 0; i < 3; i++) {
+    const t = 0.55 + i * 0.12;
+    const start = trunkStart.clone().addScaledVector(trunkDir, trunkLen * t);
+    const a = Math.random() * Math.PI * 2;
+    const dir = new THREE.Vector3(
+      Math.cos(a) * 0.85,
+      0.45,
+      Math.sin(a) * 0.85
+    ).normalize();
+    buildBranch(start, dir, 2.6 + Math.random() * 0.5, trunkRadius * 0.45, 3);
+  }
+
+  // Roots: short flared cones at base
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2;
+    const dir = new THREE.Vector3(Math.cos(a), -0.15, Math.sin(a)).normalize();
+    const start = new THREE.Vector3(Math.cos(a) * 0.3, 0.4, Math.sin(a) * 0.3);
+    const end = start.clone().addScaledVector(dir, 1.6 + Math.random() * 0.6);
+    end.y = -0.05; // sink into ground a bit
+    const root = makeBranchSegment(start, end, 0.45, 0.12, 2, 0);
+    treeGroup.add(root);
+  }
+}
+
+/* ============================================================
+   LEAVES (InstancedMesh, with sway + fall animations)
+============================================================ */
+function makeLeafTexture() {
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 80;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 64, 80);
+  // Leaf body
+  const grad = ctx.createRadialGradient(32, 28, 4, 32, 42, 38);
+  grad.addColorStop(0, '#d2e8a0');
+  grad.addColorStop(0.5, '#9bca5a');
+  grad.addColorStop(1, '#5a8a2a');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.moveTo(32, 4);
+  ctx.bezierCurveTo(62, 22, 58, 60, 32, 76);
+  ctx.bezierCurveTo(6, 60, 2, 22, 32, 4);
+  ctx.fill();
+  // Outline
+  ctx.strokeStyle = 'rgba(50, 70, 25, 0.5)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  // Vein
+  ctx.strokeStyle = 'rgba(50, 70, 25, 0.55)';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(32, 8);
+  ctx.lineTo(32, 74);
+  ctx.stroke();
+  // Side veins
+  ctx.lineWidth = 0.7;
+  for (let i = 1; i <= 4; i++) {
+    const y = 14 + i * 13;
+    ctx.beginPath();
+    ctx.moveTo(32, y); ctx.lineTo(14, y - 4);
+    ctx.moveTo(32, y); ctx.lineTo(50, y - 4);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+const LEAF_COUNT = 4500;
+const leafGeom = new THREE.PlaneGeometry(0.4, 0.5);
+const leafMat = new THREE.MeshStandardMaterial({
+  map: makeLeafTexture(),
+  transparent: true,
+  alphaTest: 0.4,
+  side: THREE.DoubleSide,
+  roughness: 0.85
+});
+const leafMesh = new THREE.InstancedMesh(leafGeom, leafMat, LEAF_COUNT);
+leafMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+leafMesh.castShadow = false;
+leafMesh.receiveShadow = false;
+scene.add(leafMesh);
+
+const leafData = [];
+const tmpColor = new THREE.Color();
+{
+  for (let i = 0; i < LEAF_COUNT; i++) {
+    // Pick a random cluster, weighted by radius
+    const ci = Math.floor(Math.random() * leafClusterPositions.length);
+    const center = leafClusterPositions[ci];
+    const clusterR = leafClusterRadii[ci];
+    // Random point within sphere around cluster
+    const u = Math.random(); const v = Math.random();
+    const theta = u * Math.PI * 2;
+    const phi = Math.acos(2 * v - 1);
+    const r = Math.cbrt(Math.random()) * clusterR;
+    const offset = new THREE.Vector3(
+      r * Math.sin(phi) * Math.cos(theta),
+      r * Math.sin(phi) * Math.sin(theta),
+      r * Math.cos(phi)
+    );
+    const pos = center.clone().add(offset);
+
+    const data = {
+      home: pos.clone(),
+      rot: new THREE.Euler(
+        Math.random() * Math.PI,
+        Math.random() * Math.PI * 2,
+        Math.random() * Math.PI
+      ),
+      scale: 0.7 + Math.random() * 0.55,
+      swayPhase: Math.random() * Math.PI * 2,
+      swayAmp: 0.04 + Math.random() * 0.06,
+      // Fall params
+      fallDelay: Math.random() * 4.5,
+      fallDuration: 4 + Math.random() * 4,
+      fallStarted: -1,
+      drift: new THREE.Vector3(
+        (Math.random() - 0.5) * 6,
+        0,
+        (Math.random() - 0.5) * 6
+      ),
+      spin: new THREE.Vector3(
+        (Math.random() - 0.5) * 4,
+        (Math.random() - 0.5) * 4,
+        (Math.random() - 0.5) * 4
+      ),
+      done: false,
+    };
+    leafData.push(data);
+
+    // Color tint
+    tmpColor.setHSL(0.22 + Math.random() * 0.13, 0.55 + Math.random() * 0.25, 0.45 + Math.random() * 0.2);
+    leafMesh.setColorAt(i, tmpColor);
+  }
+  leafMesh.instanceColor.needsUpdate = true;
+}
+
+const dummyObj = new THREE.Object3D();
+let dropping = false;
+let dropStartTime = -1;
+
+function updateLeaves(time) {
+  for (let i = 0; i < LEAF_COUNT; i++) {
+    const d = leafData[i];
+
+    // Trigger fall after delay (once dropping = true via the button)
+    if (dropping && d.fallStarted < 0) {
+      const since = time - dropStartTime;
+      if (since >= d.fallDelay) d.fallStarted = time;
+    }
+
+    if (d.done) continue;
+
+    let isFalling = false;
+    if (d.fallStarted > 0) {
+      const ft = time - d.fallStarted;
+      if (ft >= d.fallDuration) {
+        // Done falling
+        if (d.regrowAfterFall) {
+          // Ambient drift: regrow this leaf back to the canopy
+          d.fallStarted = -1;
+          d.regrowAfterFall = false;
+          // Fall through to sway
+        } else {
+          // Permanent: hide
+          dummyObj.position.copy(d.home);
+          dummyObj.rotation.copy(d.rot);
+          dummyObj.scale.setScalar(0);
+          dummyObj.updateMatrix();
+          leafMesh.setMatrixAt(i, dummyObj.matrix);
+          d.done = true;
+          continue;
+        }
+      } else {
+        isFalling = true;
+      }
+    }
+
+    if (isFalling) {
+      const ft = time - d.fallStarted;
+      const t = ft / d.fallDuration;
+      const wobble = Math.sin(time * 3 + i) * 0.3 * (1 - t);
+      dummyObj.position.set(
+        d.home.x + d.drift.x * t + wobble,
+        THREE.MathUtils.lerp(d.home.y, 0.2, t * t),
+        d.home.z + d.drift.z * t + Math.cos(time * 2.5 + i) * 0.3 * (1 - t)
+      );
+      dummyObj.rotation.set(
+        d.rot.x + d.spin.x * ft,
+        d.rot.y + d.spin.y * ft,
+        d.rot.z + d.spin.z * ft
+      );
+      const fadeScale = d.scale * (1 - Math.max(0, t - 0.85) / 0.15);
+      dummyObj.scale.setScalar(fadeScale);
+    } else {
+      // Sway gently
+      const sway = Math.sin(time * 1.4 + d.swayPhase) * d.swayAmp;
+      dummyObj.position.set(d.home.x + sway, d.home.y, d.home.z + sway * 0.5);
+      dummyObj.rotation.set(d.rot.x, d.rot.y + sway * 1.5, d.rot.z);
+      dummyObj.scale.setScalar(d.scale);
+    }
+    dummyObj.updateMatrix();
+    leafMesh.setMatrixAt(i, dummyObj.matrix);
+  }
+  leafMesh.instanceMatrix.needsUpdate = true;
+}
+
+// Ambient leaf drift: occasionally drop a few leaves that will regrow
+let lastDriftTrigger = 0;
+function ambientLeafDrift(time) {
+  if (dropping) return;            // skip during full "Lá rơi" mode
+  if (time - lastDriftTrigger < 0.8) return;
+  lastDriftTrigger = time;
+  // Pick 2-3 random non-falling leaves to drift down
+  const want = 2 + Math.floor(Math.random() * 2);
+  let dropped = 0, attempts = 0;
+  while (dropped < want && attempts < 40) {
+    const idx = Math.floor(Math.random() * LEAF_COUNT);
+    const d = leafData[idx];
+    if (d.fallStarted < 0 && !d.done) {
+      d.fallStarted = time;
+      d.regrowAfterFall = true;
+      dropped++;
+    }
+    attempts++;
+  }
+}
+
+/* ============================================================
+   PHOTOS as 3D polaroid cards
+============================================================ */
+const photosGroup = new THREE.Group();
+scene.add(photosGroup);
+
+const polaroidGeom = new THREE.PlaneGeometry(1.1, 1.4);
+const photoInnerGeom = new THREE.PlaneGeometry(0.95, 0.95);
+
+function generatePhoto3DPosition(index) {
+  // Hang photos as ornaments BELOW the canopy on long strings.
+  // Anchor = at a branch tip (high in canopy). Card hangs down to a target Y below the canopy line.
+  const clusters = leafClusterPositions;
+  if (!clusters || clusters.length === 0) {
+    const a = Math.random() * Math.PI * 2;
+    return {
+      x: Math.cos(a) * 4, y: 7, z: Math.sin(a) * 4,
+      rotY: 0, tiltX: 0, tiltZ: 0, cardY: 3
+    };
+  }
+  const ci = (index * 7 + Math.floor(Math.random() * 3)) % clusters.length;
+  const center = clusters[ci];
+
+  // Anchor: small offset around the branch-tip cluster
+  const angle = Math.random() * Math.PI * 2;
+  const radius = Math.random() * 0.6;
+  const px = center.x + Math.cos(angle) * radius;
+  const py = center.y;  // anchor stays at branch tip height
+  const pz = center.z + Math.sin(angle) * radius;
+
+  // Target card height: hangs in the visible zone just below the canopy (y=2.5..4.5)
+  // Vary slightly per photo so they don't form a flat line
+  const cardY = 2.5 + Math.random() * 2.0;
+
+  // Face roughly outward from tree center
+  const facingAngle = Math.atan2(px, pz);
+  return {
+    x: px, y: py, z: pz,
+    rotY: facingAngle + (Math.random() - 0.5) * 0.5,
+    tiltX: (Math.random() - 0.5) * 0.18,
+    tiltZ: (Math.random() - 0.5) * 0.25,
+    cardY: cardY
+  };
+}
+
+const textureLoader = new THREE.TextureLoader();
+const photoBgMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.65 });
+
+async function createPhotoMesh(memory, position3D) {
+  const group = new THREE.Group();
+
+  // Card sub-group: holds the polaroid + photo. Sits below an "anchor" point
+  // so a string can hang from the top of the card up to the anchor.
+  const card = new THREE.Group();
+
+  // White polaroid background (front + back doublesided so it's visible from any angle)
+  const bgMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff, roughness: 0.65, side: THREE.DoubleSide
+  });
+  const bg = new THREE.Mesh(polaroidGeom, bgMat);
+  bg.castShadow = true;
+  bg.receiveShadow = true;
+  card.add(bg);
+
+  // Photo with texture
+  const url = URL.createObjectURL(memory.blob);
+  const tex = await new Promise((res) => {
+    textureLoader.load(url, (t) => {
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      res(t);
+    });
+  });
+  const photoMat = new THREE.MeshStandardMaterial({
+    map: tex, roughness: 0.7, side: THREE.DoubleSide
+  });
+  const photo = new THREE.Mesh(photoInnerGeom, photoMat);
+  photo.position.set(0, 0.13, 0.01);
+  card.add(photo);
+
+  // String length: distance from anchor (in canopy) down to where the card should hang
+  // cardY is the world Y of the card center; anchor is at position3D.y
+  const cardCenterRelY = (position3D.cardY ?? 3) - position3D.y; // negative number
+  const cardHalfHeight = 0.7;
+  const stringEndY = cardCenterRelY + cardHalfHeight; // top of card in local Y
+
+  // Hang the card below the anchor; tilts on CARD only so string stays vertical
+  card.position.y = cardCenterRelY;
+  card.rotation.x = position3D.tiltX;
+  card.rotation.z = position3D.tiltZ;
+  group.add(card);
+
+  // Hanging string from anchor (in canopy) down to top of card — now LONG and visible
+  const stringMat = new THREE.LineBasicMaterial({
+    color: 0x3d2818, transparent: true, opacity: 0.65
+  });
+  const stringGeom = new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(0, stringEndY, 0)
+  ]);
+  const string = new THREE.Line(stringGeom, stringMat);
+  group.add(string);
+
+  // Position the assembly. Only Y rotation on the group — keeps string vertical.
+  group.position.set(position3D.x, position3D.y, position3D.z);
+  group.rotation.y = position3D.rotY;
+
+  group.userData = { id: memory.id, type: 'photo' };
+  group.traverse(child => { if (child.isMesh) child.userData.photoId = memory.id; });
+
+  // Start small for animate-in
+  group.scale.setScalar(0);
+  return group;
+}
+
+const photoMeshes = new Map(); // id -> Group
+const photoAnimState = new Map(); // id -> {targetScale, currentScale, startTime}
+
+async function addPhotoToScene(memory, withDelay = 0) {
+  const mesh = await createPhotoMesh(memory, memory.position3D);
+  photosGroup.add(mesh);
+  photoMeshes.set(memory.id, mesh);
+  photoAnimState.set(memory.id, {
+    targetScale: 1,
+    currentScale: 0,
+    startTime: clock.getElapsedTime() + withDelay
+  });
+}
+
+/* ============================================================
+   Raycaster - click to view photo
+============================================================ */
+const raycaster = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+let pointerDownPos = null;
+
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  pointerDownPos = { x: e.clientX, y: e.clientY };
+});
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (!pointerDownPos) return;
+  const dx = e.clientX - pointerDownPos.x;
+  const dy = e.clientY - pointerDownPos.y;
+  pointerDownPos = null;
+  if (Math.hypot(dx, dy) > 6) return; // it was a drag, not a click
+
+  ndc.x = (e.clientX / innerWidth) * 2 - 1;
+  ndc.y = -(e.clientY / innerHeight) * 2 + 1;
+  raycaster.setFromCamera(ndc, camera);
+  const hits = raycaster.intersectObjects(photosGroup.children, true);
+  if (hits.length > 0) {
+    const id = hits[0].object.userData.photoId;
+    if (id) openLightbox(id);
+  }
+});
+
+/* ============================================================
+   Animation loop
+============================================================ */
+const clock = new THREE.Clock();
+
+function animate() {
+  const time = clock.getElapsedTime();
+  const dt = clock.getDelta();
+
+  // Update controls
+  controls.update();
+
+  // Sprinkle a few drifting leaves for a living feel
+  ambientLeafDrift(time);
+
+  // Update leaves
+  updateLeaves(time);
+
+  // Update photo scale-in animations
+  photoAnimState.forEach((state, id) => {
+    if (state.currentScale < state.targetScale) {
+      const elapsed = time - state.startTime;
+      if (elapsed < 0) return;
+      // Ease-out cubic
+      const t = Math.min(1, elapsed / 0.7);
+      state.currentScale = state.targetScale * (1 - Math.pow(1 - t, 3));
+      const mesh = photoMeshes.get(id);
+      if (mesh) mesh.scale.setScalar(state.currentScale);
+    }
+  });
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(animate);
+}
+
+window.addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+/* ============================================================
+   Lightbox
+============================================================ */
+let allMemoriesCache = [];
+let lightboxIdx = -1;
+
+function openLightbox(id) {
+  const idx = allMemoriesCache.findIndex(m => m.id === id);
+  if (idx < 0) return;
+  lightboxIdx = idx;
+  showLightboxItem();
+  document.getElementById('lightbox').classList.add('show');
+  controls.autoRotate = false;
+}
+function showLightboxItem() {
+  const m = allMemoriesCache[lightboxIdx];
+  if (!m) return;
+  document.getElementById('lightbox-img').src = URL.createObjectURL(m.blob);
+  document.getElementById('lightbox-caption').textContent = m.caption || '';
+}
+function closeLightbox() {
+  document.getElementById('lightbox').classList.remove('show');
+  controls.autoRotate = true;
+}
+function navLightbox(dir) {
+  lightboxIdx = (lightboxIdx + dir + allMemoriesCache.length) % allMemoriesCache.length;
+  showLightboxItem();
+}
+document.getElementById('lightbox-close').onclick = closeLightbox;
+document.getElementById('lightbox-prev').onclick = () => navLightbox(-1);
+document.getElementById('lightbox-next').onclick = () => navLightbox(1);
+document.getElementById('lightbox').addEventListener('click', e => {
+  if (e.target.id === 'lightbox') closeLightbox();
+});
+document.addEventListener('keydown', e => {
+  if (!document.getElementById('lightbox').classList.contains('show')) return;
+  if (e.key === 'Escape') closeLightbox();
+  if (e.key === 'ArrowLeft') navLightbox(-1);
+  if (e.key === 'ArrowRight') navLightbox(1);
+});
+
+/* ============================================================
+   Add memory modal
+============================================================ */
+const modalAdd = document.getElementById('modal-add');
+const dropZone = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+const previewList = document.getElementById('preview-list');
+let pendingFiles = [];
+
+function openAddModal() {
+  pendingFiles = [];
+  previewList.innerHTML = '';
+  modalAdd.classList.add('show');
+}
+function closeAddModal() {
+  modalAdd.classList.remove('show');
+  pendingFiles = []; previewList.innerHTML = '';
+}
+document.getElementById('btn-add').onclick = openAddModal;
+document.getElementById('btn-add-cancel').onclick = closeAddModal;
+modalAdd.addEventListener('click', e => { if (e.target === modalAdd) closeAddModal(); });
+
+dropZone.onclick = () => fileInput.click();
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('dragover');
+  handleFiles(e.dataTransfer.files);
+});
+fileInput.onchange = e => handleFiles(e.target.files);
+
+function handleFiles(files) {
+  Array.from(files).forEach(file => {
+    if (!file.type.startsWith('image/')) return;
+    const item = { file, caption: '' };
+    pendingFiles.push(item);
+    addPreview(item);
+  });
+}
+function addPreview(item) {
+  const div = document.createElement('div');
+  div.className = 'preview-item';
+  const url = URL.createObjectURL(item.file);
+  div.innerHTML = `
+    <img src="${url}" alt="">
+    <input type="text" placeholder="Lời nhắn (tùy chọn)..." maxlength="80">
+    <button class="remove" title="Bỏ ảnh này">✕</button>
+  `;
+  div.querySelector('input').oninput = e => { item.caption = e.target.value; };
+  div.querySelector('.remove').onclick = () => {
+    pendingFiles = pendingFiles.filter(p => p !== item);
+    div.remove();
+  };
+  previewList.appendChild(div);
+}
+
+document.getElementById('btn-add-save').onclick = async () => {
+  if (pendingFiles.length === 0) { closeAddModal(); return; }
+  const saveBtn = document.getElementById('btn-add-save');
+  saveBtn.disabled = true;
+  saveBtn.textContent = 'Đang lưu...';
+
+  const startIdx = allMemoriesCache.length;
+  for (let i = 0; i < pendingFiles.length; i++) {
+    const item = pendingFiles[i];
+    const blob = await resizeImage(item.file, 800);
+    const memory = {
+      id: 'mem_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8),
+      blob,
+      caption: item.caption.trim(),
+      position3D: generatePhoto3DPosition(startIdx + i),
+      createdAt: Date.now()
+    };
+    await dbAdd('memories', memory);
+    allMemoriesCache.push(memory);
+    await addPhotoToScene(memory, i * 0.1);
+  }
+  hideEmptyHint();
+  saveBtn.disabled = false;
+  saveBtn.textContent = 'Treo lên cây';
+  closeAddModal();
+};
+
+/* ============================================================
+   Music
+============================================================ */
+const modalMusic = document.getElementById('modal-music');
+const audioEl = document.getElementById('bg-audio');
+const musicDrop = document.getElementById('music-drop');
+const musicInput = document.getElementById('music-input');
+const musicCurrent = document.getElementById('music-current');
+const musicStatus = document.getElementById('music-status');
+const musicLabel = document.getElementById('music-label');
+
+document.getElementById('btn-music').onclick = () => modalMusic.classList.add('show');
+document.getElementById('btn-music-cancel').onclick = () => modalMusic.classList.remove('show');
+modalMusic.addEventListener('click', e => { if (e.target === modalMusic) modalMusic.classList.remove('show'); });
+
+musicDrop.onclick = () => musicInput.click();
+musicInput.onchange = async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  await dbAdd('settings', { key: 'music', blob: file, name: file.name });
+  loadMusicFromBlob(file, file.name);
+  document.getElementById('btn-music-remove').style.display = '';
+};
+document.getElementById('btn-music-remove').onclick = async () => {
+  await dbDelete('settings', 'music');
+  audioEl.pause(); audioEl.src = '';
+  musicCurrent.innerHTML = '<strong>Bấm để chọn file nhạc</strong>';
+  musicStatus.classList.remove('show');
+  musicLabel.textContent = 'Nhạc nền';
+  document.getElementById('btn-music-remove').style.display = 'none';
+  document.getElementById('btn-music-toggle').textContent = '▶ Phát';
+};
+document.getElementById('btn-music-toggle').onclick = () => {
+  if (!audioEl.src) { alert('Hãy chọn file nhạc trước nhé!'); return; }
+  if (audioEl.paused) audioEl.play(); else audioEl.pause();
+};
+audioEl.addEventListener('play', () => {
+  musicStatus.classList.add('show');
+  musicLabel.textContent = 'Đang phát';
+  document.getElementById('btn-music-toggle').textContent = '⏸ Tạm dừng';
+});
+audioEl.addEventListener('pause', () => {
+  musicStatus.classList.remove('show');
+  musicLabel.textContent = 'Nhạc nền';
+  document.getElementById('btn-music-toggle').textContent = '▶ Phát';
+});
+function loadMusicFromBlob(blob, name) {
+  const url = URL.createObjectURL(blob);
+  audioEl.src = url; audioEl.volume = 0.5;
+  musicCurrent.innerHTML = `<strong>🎵 ${escapeHtml(name || 'nhạc nền')}</strong><br><small>Bấm để đổi file khác</small>`;
+}
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+/* ============================================================
+   Misc UI
+============================================================ */
+// Toggle full leaf drop / regrow
+const btnLeaves = document.getElementById('btn-leaves');
+btnLeaves.onclick = () => {
+  if (!dropping) {
+    dropping = true;
+    dropStartTime = clock.getElapsedTime();
+    btnLeaves.innerHTML = '<span class="btn-icon">🌱</span> Mọc lại';
+  } else {
+    dropping = false;
+    leafData.forEach(d => {
+      d.fallStarted = -1;
+      d.done = false;
+      d.regrowAfterFall = false;
+    });
+    btnLeaves.innerHTML = '<span class="btn-icon">🍃</span> Lá rơi';
+  }
+};
+
+document.getElementById('btn-fullscreen').onclick = () => {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+  else document.exitFullscreen();
+};
+document.getElementById('btn-reset').onclick = async () => {
+  if (!confirm('Xóa toàn bộ kỉ niệm trên cây? Hành động này không thể hoàn tác.')) return;
+  await dbClear('memories');
+  allMemoriesCache = [];
+  // Remove all photo meshes
+  while (photosGroup.children.length > 0) photosGroup.remove(photosGroup.children[0]);
+  photoMeshes.clear();
+  photoAnimState.clear();
+  showEmptyHint();
+};
+
+function hideEmptyHint() { document.getElementById('empty-hint').style.display = 'none'; }
+function showEmptyHint() { document.getElementById('empty-hint').style.display = ''; }
+
+/* ============================================================
+   Init
+============================================================ */
+async function init() {
+  // Load memories
+  const memories = await dbGetAll('memories');
+  memories.sort((a, b) => a.createdAt - b.createdAt);
+
+  // Migrate: missing position3D, old ground-level positions, OR old format without cardY
+  for (let i = 0; i < memories.length; i++) {
+    const p = memories[i].position3D;
+    if (!p || p.y < 2 || p.cardY === undefined) {
+      memories[i].position3D = generatePhoto3DPosition(i);
+      await dbAdd('memories', memories[i]);
+    }
+  }
+  allMemoriesCache = memories;
+
+  // Hide loader
+  setTimeout(() => document.getElementById('loader').classList.add('hidden'), 300);
+
+  // Start animation loop
+  animate();
+
+  if (memories.length === 0) {
+    showEmptyHint();
+  }
+
+  // Tree stays lush by default. Use the "🍃 Lá rơi" button to trigger the magical reveal.
+  setTimeout(async () => {
+    for (let i = 0; i < memories.length; i++) {
+      await addPhotoToScene(memories[i], i * 0.1);
+    }
+  }, 800);
+
+  // Load music
+  const m = await dbGet('settings', 'music');
+  if (m && m.blob) {
+    loadMusicFromBlob(m.blob, m.name);
+    document.getElementById('btn-music-remove').style.display = '';
+  }
+}
+
+init().catch(err => {
+  console.error(err);
+  document.getElementById('loader').innerHTML = `
+    <div style="color:#a00;font-family:Quicksand">Lỗi: ${err.message}<br><small>Mở DevTools (F12) để xem chi tiết</small></div>
+  `;
+});
+</script>
+</body>
+</html>
